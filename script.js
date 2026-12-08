@@ -1,94 +1,120 @@
 /* ============================================================
    RETÍFICA DE MOTORES ITAGUAÇU — script.js
-   Vanilla JS, sem dependências, modular por feature.
-   Filosofia: se o JS falhar, o site ainda funciona.
+   Vanilla JS · Sem dependências · Modular por feature
+   Filosofia: progressive enhancement — se o JS falhar,
+   o site continua funcional e navegável.
    ============================================================ */
 
 'use strict';
 
 /* ============================================================
+   0. HELPERS
+   ============================================================ */
+const $  = (sel, ctx = document) => ctx.querySelector(sel);
+const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+
+const prefereMenosMovimento = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+
+/* ============================================================
    1. HEADER — estado "rolado" ao scroll
    ============================================================ */
-(function headerRolado() {
-  const header = document.querySelector('.header');
+(function headerSticky() {
+  const header = $('.header');
   if (!header) return;
 
-  const aoRolar = () => {
-    header.classList.toggle('header--rolado', window.scrollY > 30);
+  let ticking = false;
+
+  const atualizar = () => {
+    header.classList.toggle('header--rolado', window.scrollY > 24);
+    ticking = false;
   };
 
-  window.addEventListener('scroll', aoRolar, { passive: true });
-  aoRolar(); // aplica estado inicial
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      requestAnimationFrame(atualizar);
+      ticking = true;
+    }
+  }, { passive: true });
+
+  atualizar();
 })();
 
 
 /* ============================================================
-   2. MENU MOBILE — abrir/fechar + fechar ao clicar em link
+   2. MENU MOBILE — abrir/fechar acessível
    ============================================================ */
 (function menuMobile() {
-  const hamburger = document.querySelector('.hamburger');
-  const menu      = document.querySelector('.mobile-menu');
+  const hamburger = $('.hamburger');
+  const menu      = $('.menu-mobile');
   if (!hamburger || !menu) return;
 
-  const abrir  = () => {
+  const abrir = () => {
     hamburger.classList.add('ativo');
-    menu.classList.add('aberto');
     hamburger.setAttribute('aria-expanded', 'true');
-    document.body.style.overflow = 'hidden'; // trava scroll
+    menu.classList.add('aberto');
+    document.body.style.overflow = 'hidden';
   };
 
   const fechar = () => {
     hamburger.classList.remove('ativo');
-    menu.classList.remove('aberto');
     hamburger.setAttribute('aria-expanded', 'false');
+    menu.classList.remove('aberto');
     document.body.style.overflow = '';
   };
 
-  const toggle = () => {
+  hamburger.addEventListener('click', () => {
     menu.classList.contains('aberto') ? fechar() : abrir();
-  };
-
-  hamburger.addEventListener('click', toggle);
-
-  // Fecha ao clicar em qualquer link do menu
-  menu.querySelectorAll('a').forEach(link => {
-    link.addEventListener('click', fechar);
   });
 
-  // Fecha ao apertar ESC
+  // Fecha ao clicar em qualquer link do menu
+  $$('a', menu).forEach(link => link.addEventListener('click', fechar));
+
+  // Fecha com ESC
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && menu.classList.contains('aberto')) fechar();
+    if (e.key === 'Escape' && menu.classList.contains('aberto')) {
+      fechar();
+      hamburger.focus();
+    }
   });
 
   // Fecha ao redimensionar para desktop
+  let rT;
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 900 && menu.classList.contains('aberto')) fechar();
+    clearTimeout(rT);
+    rT = setTimeout(() => {
+      if (window.innerWidth > 900 && menu.classList.contains('aberto')) fechar();
+    }, 150);
   });
 })();
 
 
 /* ============================================================
-   3. SCROLL SUAVE para âncoras internas (com compensação do header)
+   3. SCROLL SUAVE com compensação do header fixo
    ============================================================ */
 (function scrollSuave() {
-  const links = document.querySelectorAll('a[href^="#"]');
-  const header = document.querySelector('.header');
-  const alturaHeader = header ? header.offsetHeight : 78;
+  const header = $('.header');
+  if (!header) return;
 
-  links.forEach(link => {
+  $$('a[href^="#"]').forEach(link => {
     link.addEventListener('click', e => {
       const href = link.getAttribute('href');
       if (!href || href === '#' || href.length < 2) return;
 
-      const alvo = document.querySelector(href);
+      const alvo = document.getElementById(href.slice(1));
       if (!alvo) return;
 
       e.preventDefault();
-      const topo = alvo.getBoundingClientRect().top + window.scrollY - alturaHeader + 1;
 
-      window.scrollTo({ top: topo, behavior: 'smooth' });
+      const topo = alvo.getBoundingClientRect().top + window.scrollY
+                   - header.offsetHeight + 1;
 
-      // Atualiza URL sem pular (para compartilhar link)
+      window.scrollTo({
+        top: topo,
+        behavior: prefereMenosMovimento() ? 'auto' : 'smooth'
+      });
+
       if (history.replaceState) history.replaceState(null, '', href);
     });
   });
@@ -96,32 +122,32 @@
 
 
 /* ============================================================
-   4. FAQ — acordeão acessível (só um aberto por vez)
+   4. FAQ — acordeão acessível (um aberto por vez)
    ============================================================ */
 (function faqAcordeao() {
-  const itens = document.querySelectorAll('.faq__item');
+  const itens = $$('.faq__item');
   if (!itens.length) return;
 
   itens.forEach(item => {
-    const pergunta = item.querySelector('.faq__pergunta');
-    if (!pergunta) return;
+    const botao = $('.faq__pergunta', item);
+    if (!botao) return;
 
-    pergunta.setAttribute('aria-expanded', 'false');
+    botao.setAttribute('aria-expanded', 'false');
 
-    pergunta.addEventListener('click', () => {
+    botao.addEventListener('click', () => {
       const jaAberto = item.classList.contains('aberto');
 
-      // Fecha todos
+      // fecha todos
       itens.forEach(i => {
         i.classList.remove('aberto');
-        const p = i.querySelector('.faq__pergunta');
-        if (p) p.setAttribute('aria-expanded', 'false');
+        const b = $('.faq__pergunta', i);
+        if (b) b.setAttribute('aria-expanded', 'false');
       });
 
-      // Abre o clicado (se não estava aberto)
+      // abre o clicado (se não estava aberto)
       if (!jaAberto) {
         item.classList.add('aberto');
-        pergunta.setAttribute('aria-expanded', 'true');
+        botao.setAttribute('aria-expanded', 'true');
       }
     });
   });
@@ -129,91 +155,92 @@
 
 
 /* ============================================================
-   5. CONTADOR ANIMADO — dispara quando entra na viewport
+   5. CONTADORES ANIMADOS — disparam ao entrar na viewport
    ============================================================ */
-(function contadorAnimado() {
-  const contadores = document.querySelectorAll('[data-contador]');
-  if (!contadores.length || !('IntersectionObserver' in window)) {
-    // fallback: mostra valor final direto
-    contadores.forEach(c => c.textContent = c.dataset.contador);
+(function contadoresAnimados() {
+  const alvos = $$('[data-contador]');
+  if (!alvos.length) return;
+
+  // fallback: sem IO ou usuário prefere menos movimento → valor final direto
+  if (!('IntersectionObserver' in window) || prefereMenosMovimento()) {
+    alvos.forEach(el => {
+      el.textContent = el.dataset.contador + (el.dataset.sufixo || '');
+    });
     return;
   }
 
   const animar = (el) => {
-    const alvo    = parseInt(el.dataset.contador, 10) || 0;
-    const sufixo  = el.dataset.sufixo || '';
-    const duracao = 1800; // ms
-    const inicio  = performance.now();
+    const final  = parseInt(el.dataset.contador, 10) || 0;
+    const sufixo = el.dataset.sufixo || '';
+    const duracao = 1800;
+    const inicio = performance.now();
 
     const passo = (agora) => {
-      const progresso = Math.min((agora - inicio) / duracao, 1);
-      // easeOutCubic para desacelerar no final
-      const eased = 1 - Math.pow(1 - progresso, 3);
-      el.textContent = Math.floor(eased * alvo) + sufixo;
-
-      if (progresso < 1) requestAnimationFrame(passo);
-      else el.textContent = alvo + sufixo;
+      const p = Math.min((agora - inicio) / duracao, 1);
+      const eased = 1 - Math.pow(1 - p, 3); // easeOutCubic
+      el.textContent = Math.floor(eased * final) + sufixo;
+      if (p < 1) requestAnimationFrame(passo);
+      else el.textContent = final + sufixo;
     };
-
     requestAnimationFrame(passo);
   };
 
-  const observer = new IntersectionObserver((entradas, obs) => {
-    entradas.forEach(entrada => {
-      if (entrada.isIntersecting) {
-        animar(entrada.target);
-        obs.unobserve(entrada.target); // anima só uma vez
+  const io = new IntersectionObserver((entradas, obs) => {
+    entradas.forEach(e => {
+      if (e.isIntersecting) {
+        animar(e.target);
+        obs.unobserve(e.target);
       }
     });
   }, { threshold: 0.4 });
 
-  contadores.forEach(c => observer.observe(c));
+  alvos.forEach(el => io.observe(el));
 })();
 
 
 /* ============================================================
-   6. REVELAR AO SCROLL — animação de entrada dos blocos
+   6. REVELAÇÃO AO SCROLL — animação de entrada dos blocos
    ============================================================ */
 (function revelarAoScroll() {
-  const elementos = document.querySelectorAll('.revelar');
-  if (!elementos.length) return;
+  const alvos = $$('.revelar');
+  if (!alvos.length) return;
 
-  if (!('IntersectionObserver' in window)) {
-    elementos.forEach(el => el.classList.add('visivel'));
+  if (!('IntersectionObserver' in window) || prefereMenosMovimento()) {
+    alvos.forEach(el => el.classList.add('visivel'));
     return;
   }
 
-  const observer = new IntersectionObserver((entradas, obs) => {
-    entradas.forEach(entrada => {
-      if (entrada.isIntersecting) {
-        entrada.target.classList.add('visivel');
-        obs.unobserve(entrada.target);
+  const io = new IntersectionObserver((entradas, obs) => {
+    entradas.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visivel');
+        obs.unobserve(e.target);
       }
     });
   }, { threshold: 0.12, rootMargin: '0px 0px -60px 0px' });
 
-  elementos.forEach(el => observer.observe(el));
+  alvos.forEach(el => io.observe(el));
 })();
 
 
 /* ============================================================
-   7. MODAL POLÍTICA DE PRIVACIDADE
+   7. MODAL POLÍTICA DE PRIVACIDADE — acessível
    ============================================================ */
 (function modalPrivacidade() {
-  const modal   = document.getElementById('modal-privacidade');
+  const modal = $('#modal-privacidade');
   if (!modal) return;
 
-  const gatilhos = document.querySelectorAll('[data-abrir-privacidade]');
-  const fecharBtn = modal.querySelector('.modal__fechar');
-  const ultimoFoco = { el: null };
+  const gatilhos  = $$('[data-abrir-privacidade]');
+  const fecharBtn = $('.modal__fechar', modal);
+  const caixa     = $('.modal__caixa', modal);
+  let ultimoFoco  = null;
 
   const abrir = (e) => {
     if (e) e.preventDefault();
-    ultimoFoco.el = document.activeElement;
+    ultimoFoco = document.activeElement;
     modal.classList.add('aberto');
     modal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    // foco no botão fechar (acessibilidade)
     if (fecharBtn) fecharBtn.focus();
   };
 
@@ -221,7 +248,7 @@
     modal.classList.remove('aberto');
     modal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
-    if (ultimoFoco.el) ultimoFoco.el.focus();
+    if (ultimoFoco && typeof ultimoFoco.focus === 'function') ultimoFoco.focus();
   };
 
   gatilhos.forEach(g => g.addEventListener('click', abrir));
@@ -237,109 +264,145 @@
     if (e.key === 'Escape' && modal.classList.contains('aberto')) fechar();
   });
 
-  // Trap de foco dentro do modal (acessibilidade)
-  modal.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab') return;
+  // Trap de foco dentro do modal
+  if (caixa) {
+    caixa.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
 
-    const focaveis = modal.querySelectorAll(
-      'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])'
-    );
-    if (!focaveis.length) return;
+      const focaveis = $$(
+        'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])',
+        caixa
+      ).filter(el => el.offsetParent !== null);
 
-    const primeiro = focaveis[0];
-    const ultimo   = focaveis[focaveis.length - 1];
+      if (!focaveis.length) return;
 
-    if (e.shiftKey && document.activeElement === primeiro) {
-      e.preventDefault();
-      ultimo.focus();
-    } else if (!e.shiftKey && document.activeElement === ultimo) {
-      e.preventDefault();
-      primeiro.focus();
-    }
-  });
+      const primeiro = focaveis[0];
+      const ultimo   = focaveis[focaveis.length - 1];
+
+      if (e.shiftKey && document.activeElement === primeiro) {
+        e.preventDefault();
+        ultimo.focus();
+      } else if (!e.shiftKey && document.activeElement === ultimo) {
+        e.preventDefault();
+        primeiro.focus();
+      }
+    });
+  }
 })();
 
 
 /* ============================================================
-   8. ANO ATUAL NO FOOTER (evita manutenção manual)
+   8. SCROLL SPY — destaca link ativo na nav
+   ============================================================ */
+(function scrollSpy() {
+  const links = $$('.nav__link[href^="#"]');
+  if (!links.length) return;
+
+  const mapa = links
+    .map(link => {
+      const id = link.getAttribute('href');
+      if (!id || id.length < 2) return null;
+      const secao = document.getElementById(id.slice(1));
+      return secao ? { link, secao } : null;
+    })
+    .filter(Boolean);
+
+  if (!mapa.length) return;
+
+  let ticking = false;
+  const atualizar = () => {
+    const topo = window.scrollY + 120;
+
+    let ativa = null;
+    mapa.forEach(({ link, secao }) => {
+      if (topo >= secao.offsetTop && topo < secao.offsetTop + secao.offsetHeight) {
+        ativa = link;
+      }
+    });
+
+    links.forEach(l => l.style.color = '');
+    if (ativa) ativa.style.color = 'var(--laranja)';
+
+    ticking = false;
+  };
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      requestAnimationFrame(atualizar);
+      ticking = true;
+    }
+  }, { passive: true });
+
+  atualizar();
+})();
+
+
+/* ============================================================
+   9. ANO DINÂMICO NO FOOTER
    ============================================================ */
 (function anoAtual() {
-  const alvo = document.getElementById('ano-atual');
+  const alvo = $('#ano-atual');
   if (alvo) alvo.textContent = new Date().getFullYear();
 })();
 
 
 /* ============================================================
-   9. DESTAQUE DO LINK ATIVO NA NAV (scroll spy simples)
+   10. IFRAME DO MAPA — reforça lazy load + título
    ============================================================ */
-(function scrollSpy() {
-  const links = document.querySelectorAll('.nav__link[href^="#"]');
-  if (!links.length) return;
-
-  const secoes = Array.from(links)
-    .map(link => {
-      const id = link.getAttribute('href');
-      const secao = id && id.length > 1 ? document.querySelector(id) : null;
-      return secao ? { link, secao } : null;
-    })
-    .filter(Boolean);
-
-  if (!secoes.length) return;
-
-  const aoRolar = () => {
-    const topoAtual = window.scrollY + 120; // offset do header
-
-    let ativa = null;
-    secoes.forEach(({ link, secao }) => {
-      const topo    = secao.offsetTop;
-      const altura  = secao.offsetHeight;
-      if (topoAtual >= topo && topoAtual < topo + altura) ativa = link;
-    });
-
-    links.forEach(l => l.style.color = ''); // reset
-    if (ativa) ativa.style.color = 'var(--laranja)';
-  };
-
-  window.addEventListener('scroll', aoRolar, { passive: true });
-  aoRolar();
-})();
-
-
-/* ============================================================
-   10. FALLBACK PARA MAPA — evita carregar iframe pesado antes
-   (lazy load nativo já cobre, mas garantimos atributos corretos)
-   ============================================================ */
-(function lazyMapa() {
-  const mapa = document.querySelector('.contato__mapa iframe');
+(function mapaAcessivel() {
+  const mapa = $('.contato__mapa iframe');
   if (!mapa) return;
   mapa.setAttribute('loading', 'lazy');
-  mapa.setAttribute('title', 'Localização da Retífica de Motores Itaguaçu');
+  if (!mapa.getAttribute('title')) {
+    mapa.setAttribute('title', 'Localização da Retífica de Motores Itaguaçu');
+  }
 })();
 
 
 /* ============================================================
-   11. MARCAÇÃO PARA GOOGLE ADS — evento de conversão em CTA
-   (placeholder — preencha com seu ID do Google Ads)
+   11. TRACKING GOOGLE ADS / GA4 — eventos de conversão em CTAs
+   ------------------------------------------------------------
+   Como usar:
+   1) Cole o snippet gtag.js do Google Ads no <head> do index.html
+      (há um bloco comentado lá marcando o local).
+   2) Descomente o bloco gtag abaixo e troque AW-XXXXXXXXX pelo
+      seu ID de conversão e o rótulo.
+   3) Todos os CTAs importantes já têm data-cta="nome-do-cta".
    ============================================================ */
 (function trackingCTAs() {
-  const ctas = document.querySelectorAll('[data-cta]');
+  const ctas = $$('[data-cta]');
   if (!ctas.length) return;
 
   ctas.forEach(cta => {
     cta.addEventListener('click', () => {
-      const evento = cta.dataset.cta;
+      const label = cta.dataset.cta;
 
-      // Google Ads / GA4 — descomente e preencha quando tiver o ID:
+      // ---- Google Ads / GA4 (descomente após configurar) ----
       // if (typeof gtag === 'function') {
       //   gtag('event', 'conversion', {
-      //     'send_to': 'AW-XXXXXXXXX/rotuloConversao',
-      //     'event_category': 'CTA',
-      //     'event_label': evento
+      //     send_to: 'AW-XXXXXXXXX/rotuloConversao',
+      //     event_category: 'CTA',
+      //     event_label: label
       //   });
       // }
 
-      // Debug (remova em produção):
-      console.info('[CTA clicado]', evento);
+      // Debug — remova em produção
+      if (console && console.info) {
+        console.info('[CTA]', label);
+      }
     });
   });
+})();
+
+
+/* ============================================================
+   12. DETECÇÃO DE SUPORTE A BACKDROP-FILTER
+   Fallback de cor sólida no header para navegadores antigos.
+   ============================================================ */
+(function fallbackBackdrop() {
+  const suporta = CSS.supports &&
+    (CSS.supports('backdrop-filter', 'blur(1px)') ||
+     CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+
+  if (!suporta) document.documentElement.classList.add('sem-backdrop');
 })();
